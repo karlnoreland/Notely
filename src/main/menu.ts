@@ -51,6 +51,7 @@ export function buildMenu({ send, spellcheck, theme, setTheme }: MenuContext): M
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
+        cmd('Paste as Markdown', 'paste-markdown', 'CmdOrCtrl+Shift+Alt+V'),
         { role: 'selectAll' },
         sep,
         cmd('Find and Replace', 'find', 'CmdOrCtrl+F'),

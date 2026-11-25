@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -17,7 +18,16 @@ import {
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { ItemAction, MenuCommand, NodeKind, PopupItem, TableAction, ThemeSetting, VaultInfo } from '../shared/types'
+import type {
+  ClipboardContent,
+  ItemAction,
+  MenuCommand,
+  NodeKind,
+  PopupItem,
+  TableAction,
+  ThemeSetting,
+  VaultInfo
+} from '../shared/types'
 import { buildMenu } from './menu'
 import { SettingsStore } from './settings'
 import { Spellcheck } from './spellcheck'
@@ -206,7 +216,10 @@ function createWindow(file?: string): WindowSession {
     }
     // formControlType is 'none' for the contenteditable editor, but not for text inputs.
     return params.isEditable && params.formControlType === 'none'
-      ? [{ label: 'Insert Table…', click: () => sendCommand('insert-table', win.webContents) }]
+      ? [
+          { label: 'Paste as Markdown', click: () => sendCommand('paste-markdown', win.webContents) },
+          { label: 'Insert Table…', click: () => sendCommand('insert-table', win.webContents) }
+        ]
       : []
   })
 
@@ -425,6 +438,20 @@ function registerIpc(): void {
   ipcMain.handle('shell:open-external', (_e, url: string) => openExternalSafely(url))
   ipcMain.handle('menu:item', (e, rel: string, kind: NodeKind) => showItemMenu(e, rel, kind))
   ipcMain.handle('menu:popup', (e, items: PopupItem[]) => popupMenu(e, items))
+  // Electron 45's clipboard API is asynchronous and modeled on navigator.clipboard.
+  ipcMain.handle('clipboard:read', async (): Promise<ClipboardContent> => {
+    let html = ''
+    let image: ClipboardContent['image'] = null
+    for (const item of await clipboard.read()) {
+      if (!html && item.types.includes('text/html')) html = await (await item.getType('text/html')).text()
+      const imageType = item.types.find((t) => t.startsWith('image/'))
+      if (!image && imageType) {
+        const blob = (await item.getType(imageType)) as Blob // only bookmarks resolve to a non-Blob
+        image = { type: imageType, data: new Uint8Array(await blob.arrayBuffer()) }
+      }
+    }
+    return { html, text: await clipboard.readText(), image }
+  })
 }
 
 app.setName('Notely')

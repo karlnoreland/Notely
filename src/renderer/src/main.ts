@@ -7,6 +7,8 @@ import type { EditorView } from '@codemirror/view'
 import type { MenuCommand, TableAction, TreeNode, VaultInfo } from '../../shared/types'
 import { insertLink, setHeading, toggleInline, toggleTask } from './editor/commands'
 import type { NoteContext } from './editor/context'
+import { noteContext } from './editor/context'
+import { htmlToMarkdown } from './editor/pasteMarkdown'
 import { formatActiveCell, insertTable, isEditingTableCell, runTableAction } from './editor/table'
 import { basename, dirname, isInside, NOTE_EXT, relativePath, resolvePath, stripNoteExt, vaultUrl } from './paths'
 import { FileTree } from './sidebar'
@@ -465,6 +467,45 @@ ui.resizer.addEventListener('pointerdown', (event) => {
 })
 ui.resizer.addEventListener('dblclick', () => writePref('sidebarWidth', setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)))
 
+/**
+ * Paste as Markdown: rich clipboard content (HTML) is converted to Markdown; plain text is
+ * pasted as is, and an image is saved like a normal image paste.
+ */
+async function pasteAsMarkdown(): Promise<void> {
+  const cell = isEditingTableCell() ? (document.activeElement as HTMLInputElement) : null
+  const view = cell ? ws.activeView() : ws.focusedView()
+  if (!view) return
+  const clip = await api.readClipboard()
+  let markdown = clip.html.trim() ? htmlToMarkdown(clip.html) : clip.text
+  if (!markdown && clip.image) {
+    const file = new File([clip.image.data as BlobPart], 'pasted', { type: clip.image.type })
+    const path = await view.state.facet(noteContext).saveImage(file)
+    if (path) markdown = `![](${path})`
+  }
+  if (!markdown) {
+    toast('Nothing to paste: the clipboard is empty')
+    return
+  }
+  if (cell) {
+    // Table cells are single-line.
+    cell.setRangeText(markdown.replace(/\s*\n+\s*/g, ' '), cell.selectionStart ?? 0, cell.selectionEnd ?? 0, 'end')
+    cell.dispatchEvent(new Event('input'))
+    return
+  }
+  // Multi-line Markdown (headings, lists, tables, code) goes on lines of its own, and the cursor
+  // ends on a fresh line after it, so later typing can't break e.g. a closing ``` fence.
+  if (markdown.includes('\n')) {
+    const { from, to } = view.state.selection.main
+    const line = view.state.doc.lineAt(from)
+    const endLine = view.state.doc.lineAt(to)
+    const before = view.state.sliceDoc(line.from, from)
+    const after = view.state.sliceDoc(to, endLine.to)
+    markdown = `${before.trim() ? '\n\n' : ''}${markdown}${after.trim() ? '\n\n' : '\n'}`
+  }
+  view.dispatch({ ...view.state.replaceSelection(markdown), scrollIntoView: true, userEvent: 'input.paste' })
+  view.focus()
+}
+
 /** Inline formatting applies to the focused table cell when one is being edited. */
 function formatCommand(marker: string): void {
   if (!formatActiveCell(marker)) runEditorCommand(toggleInline(marker))
@@ -537,6 +578,8 @@ function handleMenuCommand(cmd: MenuCommand): void {
       return runEditorCommand(toggleTask)
     case 'insert-table':
       return openTablePicker()
+    case 'paste-markdown':
+      return void pasteAsMarkdown()
     default:
       if (cmd.startsWith('heading-')) runEditorCommand(setHeading(Number(cmd.slice(8))))
       else if (cmd.startsWith('table:')) runTableAction(cmd.slice(6) as TableAction)

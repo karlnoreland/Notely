@@ -61,6 +61,12 @@ export type TableAction =
 
 export type ItemAction = 'new-note' | 'new-folder' | 'rename' | 'delete' | 'open-tab' | 'open-right'
 
+export interface ClipboardContent {
+  html: string
+  text: string
+  image: { type: string; data: Uint8Array } | null
+}
+
 /** One entry of a renderer-defined native popup menu. */
 export interface PopupItem {
   id?: string
@@ -95,6 +101,7 @@ export type MenuCommand =
   | 'link'
   | 'task'
   | 'insert-table'
+  | 'paste-markdown'
   | 'heading-0'
   | 'heading-1'
   | 'heading-2'
@@ -131,6 +138,8 @@ export interface NotelyApi {
   setLastOpenFile(path: string | null): Promise<void>
   openExternal(url: string): Promise<void>
   showItemMenu(path: string, kind: NodeKind): Promise<ItemAction | null>
+  /** What is on the clipboard: HTML and an image (when present) and plain text. */
+  readClipboard(): Promise<ClipboardContent>
   /** Shows a native menu at the mouse position; resolves to the chosen item's id. */
   popupMenu(items: PopupItem[]): Promise<string | null>
   /** Saves image bytes into the vault's attachments folder; returns the new vault-relative path. */

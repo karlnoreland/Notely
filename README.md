@@ -20,6 +20,10 @@ A Markdown note-taking app for Linux and macOS with Obsidian-style live preview.
 - **Single files:** *File › Open File…* (`Ctrl+Shift+O`), the welcome screen, `notely file.md`
   or *Open With* in your file manager opens just that file in its own window, with no
   sidebar, for quick edits. Pasted images go next to the file.
+- **Paste as Markdown** (`Ctrl+Shift+Alt+V`, *Edit* menu or right-click): content copied from
+  a web page, document or email is converted to Markdown, including tables, code blocks
+  with their language, task lists and math (KaTeX/MathJax become `$…$`). Plain text is pasted
+  as is; an image is saved like a normal image paste.
 - **Images:** paste or drop an image into a note. It is saved to the vault's `attachments/`
   folder, linked, and displayed.
 - **LaTeX math** with KaTeX: `$inline$`, `$$display$$` and multi-line `$$ … $$` blocks.
@@ -81,6 +85,7 @@ in place and electron-builder will pick it up.
 | Inline code / inline math / link | `Ctrl+E` / `Ctrl+Shift+M` / `Ctrl+K` |
 | Toggle task checkbox | `Ctrl+L` |
 | Insert table | `Ctrl+Shift+T` (or right-click) |
+| Paste as Markdown | `Ctrl+Shift+Alt+V` |
 | Accept suggestion / next snippet field | `Enter` or `Tab` / `Tab` |
 | Heading 1–6 | `Ctrl+1` … `Ctrl+6` |
 | Find and replace | `Ctrl+F` |
@@ -113,6 +118,7 @@ src/
       table.ts         tables: parsing, the editable table widget, insert command
       completion.ts    LaTeX and code-block autocomplete
       paste.ts         pasting/dropping images
+      pasteMarkdown.ts HTML → Markdown for Paste as Markdown (Turndown + custom rules)
       commands.ts      formatting commands
       theme.ts         syntax colors; styles.css holds the rest of the look
 ```

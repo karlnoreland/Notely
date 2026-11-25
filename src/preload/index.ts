@@ -31,6 +31,7 @@ const api: NotelyApi = {
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   showItemMenu: (path, kind) => ipcRenderer.invoke('menu:item', path, kind),
   popupMenu: (items) => ipcRenderer.invoke('menu:popup', items),
+  readClipboard: () => ipcRenderer.invoke('clipboard:read'),
   saveAttachment: (ext, data) => ipcRenderer.invoke('vault:save-attachment', ext, data),
   setTheme: (theme) => ipcRenderer.invoke('theme:set', theme),
   onVaultChanged: (cb) => subscribe('vault:changed', cb),
