@@ -12,6 +12,42 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
 
+/**
+ * Display math with line breaks (\\) outside any environment is wrapped in `gathered`, or in
+ * `aligned` when those lines use & alignment points — what amsmath expects in LaTeX. KaTeX
+ * renders a bare \\ as a plain line break, which stacks lines with no spacing so tall parts
+ * like fractions collide. Escaped characters (\&, \{, \%) and comments are skipped, and math
+ * that already uses an environment (matrix, cases, aligned…) is left as written.
+ */
+export function wrapLineBreaks(tex: string): string {
+  let braces = 0
+  let environments = 0
+  let breaks = false
+  let alignment = false
+  for (let i = 0; i < tex.length; i++) {
+    const c = tex[i]
+    if (c === '\\') {
+      if (tex[i + 1] === '\\') {
+        if (braces === 0 && environments === 0) breaks = true
+        i++
+        continue
+      }
+      const command = /^[a-zA-Z]+/.exec(tex.slice(i + 1))?.[0]
+      if (command === 'begin') environments++
+      else if (command === 'end') environments--
+      i += command ? command.length : 1 // also skips an escaped character such as \&
+    } else if (c === '%') {
+      const eol = tex.indexOf('\n', i)
+      i = eol < 0 ? tex.length : eol
+    } else if (c === '{') braces++
+    else if (c === '}') braces--
+    else if (c === '&' && braces === 0 && environments === 0) alignment = true
+  }
+  if (!breaks) return tex
+  const env = alignment ? 'aligned' : 'gathered'
+  return `\\begin{${env}}${tex}\\end{${env}}`
+}
+
 export function renderTex(tex: string, display: boolean): string {
   const key = (display ? 'D' : 'I') + tex
   let html = texCache.get(key)
@@ -20,7 +56,11 @@ export function renderTex(tex: string, display: boolean): string {
     html = '<span class="cm-math-empty">empty math</span>'
   } else {
     try {
-      html = katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: 'ignore' })
+      html = katex.renderToString(display ? wrapLineBreaks(tex) : tex, {
+        displayMode: display,
+        throwOnError: false,
+        strict: 'ignore'
+      })
     } catch (err) {
       html = `<span class="cm-math-error">${escapeHtml(err instanceof Error ? err.message : String(err))}</span>`
     }
