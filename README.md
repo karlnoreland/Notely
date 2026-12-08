@@ -11,6 +11,10 @@ A Markdown note-taking app for Linux and macOS with Obsidian-style live preview.
   placeholders you fill in using Tab) and inside code blocks: keywords, built-ins and snippets for
   Python, JavaScript/TypeScript, HTML, Swift and Bash, plus identifiers already used in the block
   for any language. Prose never shows a popup.
+- **Brackets in code and math:** `()`, `[]` and `{}` are colored by nesting depth (unmatched
+  ones in red), the bracket next to the cursor and its partner are highlighted, and
+  double-clicking a bracket selects everything inside it. Brackets in strings and comments,
+  and escaped LaTeX braces like `\{`, are ignored.
 - **Tables** stay rendered while you edit them. Click a cell to edit it: that cell shows its
   raw Markdown, the rest stay rendered. Tab / Shift+Tab and Enter move between cells (Tab in
   the last cell adds a row), the arrow keys move in and out of the table, and the + buttons
@@ -29,6 +33,17 @@ A Markdown note-taking app for Linux and macOS with Obsidian-style live preview.
 - **LaTeX math** with KaTeX: `$inline$`, `$$display$$` and multi-line `$$ … $$` blocks.
   Math renders when the cursor is elsewhere and shows as highlighted LaTeX source while
   you edit it.
+- **LaTeX code blocks:** a fenced block marked ` ```latex ` (or ` ```math `, ` ```tex `)
+  shows the rendered math above its source, and the source stays editable with the
+  rendering updating as you type. Clicking a symbol in the rendered math puts the cursor
+  right before or after its LaTeX (whichever half you clicked). "Source" collapses the
+  source, the copy button copies it, and the fences appear when the cursor moves onto them.
+- **Evaluate LaTeX:** select part of any math and right-click › Evaluate to see its value
+  in a notification with a Copy button. Handles arithmetic, `\frac`, `\sqrt`, powers,
+  trig/log functions (`\sin^2 x`, `\log_2 8`), factorial, `\binom`, `|x|`, degrees
+  (`30^\circ`) and `\sum`/`\prod` with numeric limits. Expressions with unknown variables
+  say which ones; for a selected equation the right-hand side is evaluated. Angles are in
+  radians and `\log` is base 10.
 - **Spell checking in several languages at once** (Edit › Spelling), with suggestions on
   right-click. Code blocks, inline code, math and URLs are not checked.
 - Notes are plain `.md` files in a folder you choose (a "vault"). The app saves
@@ -115,8 +130,13 @@ src/
       math.ts          Lezer Markdown extension for $…$ and $$…$$ with nested LaTeX parsing
       livePreview.ts   the live-preview decorations (what is hidden or rendered, and when)
       widgets.ts       rendered math (KaTeX), images, checkboxes, bullets, rules, copy button
+      latexBlock.ts    ```latex blocks: rendered-math card above the editable source
+      mathSourceMap.ts maps a click on rendered KaTeX to the LaTeX source position
+      latexEval.ts     LaTeX calculator behind Evaluate
+      evaluate.ts      finds selected math; flags the context menu for Evaluate
       table.ts         tables: parsing, the editable table widget, insert command
       completion.ts    LaTeX and code-block autocomplete
+      brackets.ts      bracket pair colors, matching bracket, double-click to select inside
       paste.ts         pasting/dropping images
       pasteMarkdown.ts HTML → Markdown for Paste as Markdown (Turndown + custom rules)
       commands.ts      formatting commands

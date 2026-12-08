@@ -10,13 +10,16 @@ export interface NoteContext {
   saveImage(file: File): Promise<string | null>
   /** Tells the main process that the coming native context menu is for a table cell. */
   markTableContextMenu(): void
+  /** Tells the main process that the coming native context menu should offer "Evaluate". */
+  markMathContextMenu(): void
 }
 
 const fallback: NoteContext = {
   resolveImage: (src) => src,
   openLink: () => {},
   saveImage: async () => null,
-  markTableContextMenu: () => {}
+  markTableContextMenu: () => {},
+  markMathContextMenu: () => {}
 }
 
 export const noteContext = Facet.define<NoteContext, NoteContext>({

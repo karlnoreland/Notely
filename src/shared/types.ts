@@ -102,6 +102,7 @@ export type MenuCommand =
   | 'task'
   | 'insert-table'
   | 'paste-markdown'
+  | 'evaluate'
   | 'heading-0'
   | 'heading-1'
   | 'heading-2'
@@ -125,6 +126,8 @@ export interface NotelyApi {
   openNoteWindow(path: string): Promise<boolean>
   /** Called synchronously from a table cell's contextmenu event so the native menu adds table actions. */
   markTableContextMenu(): void
+  /** Called synchronously from the editor's contextmenu event when the selection is LaTeX. */
+  markMathContextMenu(): void
   listTree(): Promise<TreeNode | null>
   readFile(path: string): Promise<string>
   writeFile(path: string, content: string): Promise<void>

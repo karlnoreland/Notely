@@ -51,6 +51,8 @@ interface WindowSession {
   singleFile: string | null
   /** Set just before a right-click inside a table cell. */
   tableContextMenu: boolean
+  /** Set just before a right-click on selected LaTeX. */
+  mathContextMenu: boolean
 }
 
 const sessions = new Map<number, WindowSession>()
@@ -181,7 +183,7 @@ function createWindow(file?: string): WindowSession {
       spellcheck: true
     }
   })
-  const s: WindowSession = { win, vault: null, singleFile: null, tableContextMenu: false }
+  const s: WindowSession = { win, vault: null, singleFile: null, tableContextMenu: false, mathContextMenu: false }
   const id = win.webContents.id
   sessions.set(id, s)
   if (saved?.maximized) win.maximize()
@@ -210,17 +212,24 @@ function createWindow(file?: string): WindowSession {
   })
 
   spellcheck.attach(win.webContents, (params) => {
+    const math = s.mathContextMenu
+    s.mathContextMenu = false
     if (s.tableContextMenu) {
       s.tableContextMenu = false
       return tableMenuItems(win.webContents)
     }
     // formControlType is 'none' for the contenteditable editor, but not for text inputs.
-    return params.isEditable && params.formControlType === 'none'
-      ? [
-          { label: 'Paste as Markdown', click: () => sendCommand('paste-markdown', win.webContents) },
-          { label: 'Insert Table…', click: () => sendCommand('insert-table', win.webContents) }
-        ]
-      : []
+    if (!params.isEditable || params.formControlType !== 'none') return []
+    return [
+      ...(math
+        ? [
+            { label: 'Evaluate', click: () => sendCommand('evaluate', win.webContents) },
+            { type: 'separator' as const }
+          ]
+        : []),
+      { label: 'Paste as Markdown', click: () => sendCommand('paste-markdown', win.webContents) },
+      { label: 'Insert Table…', click: () => sendCommand('insert-table', win.webContents) }
+    ]
   })
 
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
@@ -388,6 +397,10 @@ function registerIpc(): void {
   })
   ipcMain.on('menu:mark-table', (e) => {
     sessionOf(e).tableContextMenu = true
+    e.returnValue = true
+  })
+  ipcMain.on('menu:mark-math', (e) => {
+    sessionOf(e).mathContextMenu = true
     e.returnValue = true
   })
 

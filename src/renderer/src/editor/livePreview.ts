@@ -18,7 +18,8 @@ import { syntaxTree } from '@codemirror/language'
 import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view'
 import { IterMode } from '@lezer/common'
-import { mathSource } from './math'
+import { decorateLatexCard, latexCollapsedField, latexPreviewBelow } from './latexBlock'
+import { fenceLanguage, isLatexFence, mathSource } from './math'
 import { isRawTable, parseTable, rawTableField, tableEditing, TableWidget } from './table'
 import { BulletWidget, CheckboxWidget, CodeCopyWidget, HrWidget, ImageWidget, MathWidget } from './widgets'
 
@@ -214,6 +215,11 @@ function buildDecorations(state: EditorState): DecorationSet {
           break
 
         case 'FencedCode': {
+          if (isLatexFence(fenceLanguage(state, ref.node))) {
+            if (decorateLatexCard(state, ref.node, touches, out)) return false
+            // Fences being edited: a plain code block (below) with the rendered math under it.
+            out.push(latexPreviewBelow(state, ref.node))
+          }
           eachLine(from, to, (lineFrom, first, last) => {
             let cls = 'cm-codeblock'
             if (first) cls += ' cm-codeblock-begin'
@@ -287,7 +293,8 @@ const livePreviewField = StateField.define<DecorationSet>({
       tr.docChanged ||
       tr.selection ||
       syntaxTree(tr.state) !== syntaxTree(tr.startState) ||
-      tr.state.field(rawTableField, false) !== tr.startState.field(rawTableField, false)
+      tr.state.field(rawTableField, false) !== tr.startState.field(rawTableField, false) ||
+      tr.state.field(latexCollapsedField, false) !== tr.startState.field(latexCollapsedField, false)
     ) {
       return buildDecorations(tr.state)
     }
@@ -296,4 +303,4 @@ const livePreviewField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
-export const livePreview: Extension = [tableEditing, livePreviewField]
+export const livePreview: Extension = [tableEditing, latexCollapsedField, livePreviewField]

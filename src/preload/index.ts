@@ -19,6 +19,9 @@ const api: NotelyApi = {
   markTableContextMenu: () => {
     ipcRenderer.sendSync('menu:mark-table')
   },
+  markMathContextMenu: () => {
+    ipcRenderer.sendSync('menu:mark-math')
+  },
   listTree: () => ipcRenderer.invoke('vault:tree'),
   readFile: (path) => ipcRenderer.invoke('vault:read', path),
   writeFile: (path, content) => ipcRenderer.invoke('vault:write', path, content),

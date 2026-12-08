@@ -17,7 +17,21 @@ import type { BlockContext, Element, InlineContext, Line, MarkdownConfig } from 
 const DOLLAR = 36
 const BACKSLASH = 92
 
-const latex = StreamLanguage.define(stexMath)
+/** sTeX in math mode: highlights $…$ / $$…$$ content and ```latex code blocks. */
+export const latex = StreamLanguage.define(stexMath)
+
+/**
+ * Fenced code blocks with one of these info strings hold display math (as in Claude's docs and
+ * GitHub's ```math). Live preview renders them above their always-editable source.
+ */
+const LATEX_FENCES = new Set(['latex', 'math', 'tex'])
+export const isLatexFence = (info: string): boolean => LATEX_FENCES.has(info.trim().toLowerCase())
+
+/** The language name of a FencedCode node (first word of its info string), or ''. */
+export function fenceLanguage(state: EditorState, node: SyntaxNode): string {
+  const info = node.getChild('CodeInfo')
+  return info ? /\S*/.exec(state.doc.sliceString(info.from, info.to))![0] : ''
+}
 
 const isSpace = (c: number): boolean => c === 32 || c === 9 || c === 10 || c === 13
 const isDigit = (c: number): boolean => c >= 48 && c <= 57

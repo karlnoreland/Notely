@@ -1,4 +1,4 @@
-// Autocomplete inside math ($…$, $$…$$) and fenced code blocks. Prose never gets a popup.
+// Autocomplete inside math ($…$, $$…$$, ```latex) and fenced code blocks. Prose never gets a popup.
 //
 // Code blocks get keywords, common built-ins and snippets for Python, JavaScript/TypeScript,
 // HTML, Swift and Bash, plus identifiers already used in the same block (for any language).
@@ -12,6 +12,7 @@ import {
 } from '@codemirror/autocomplete'
 import { syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
+import { fenceLanguage, isLatexFence } from './math'
 
 // ---- Where is the cursor? --------------------------------------------------------------------
 
@@ -32,8 +33,8 @@ function locate(state: EditorState, pos: number): Where {
       const last = state.doc.lineAt(node.to)
       const closed = node.getChildren('CodeMark').length > 1 && last.number > first.number
       if (pos <= first.to || (closed && pos >= last.from)) return null // on a fence line
-      const info = node.getChild('CodeInfo')
-      const lang = info ? state.doc.sliceString(info.from, info.to).toLowerCase() : ''
+      const lang = fenceLanguage(state, node).toLowerCase()
+      if (isLatexFence(lang)) return { kind: 'math' }
       return { kind: 'code', lang, from: first.to + 1, to: closed ? last.from : node.to }
     }
     if (node.name === 'InlineCode' || node.name === 'CodeBlock') return null

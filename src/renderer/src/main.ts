@@ -6,6 +6,7 @@ import { openSearchPanel } from '@codemirror/search'
 import type { EditorView } from '@codemirror/view'
 import type { MenuCommand, TableAction, TreeNode, VaultInfo } from '../../shared/types'
 import { insertLink, setHeading, toggleInline, toggleTask } from './editor/commands'
+import { evaluateSelection } from './editor/evaluate'
 import type { NoteContext } from './editor/context'
 import { noteContext } from './editor/context'
 import { htmlToMarkdown } from './editor/pasteMarkdown'
@@ -113,18 +114,72 @@ function contextFor(notePath: () => string | null): NoteContext {
     },
     markTableContextMenu() {
       api.markTableContextMenu()
+    },
+    markMathContextMenu() {
+      api.markMathContextMenu()
     }
   }
 }
 
 // ---- Feedback ---------------------------------------------------------------------------------
 
+interface ToastAction {
+  label: string
+  run(button: HTMLButtonElement): void
+}
+
 let toastTimer: number | undefined
-function toast(message: string): void {
-  ui.toast.textContent = message
-  ui.toast.hidden = false
+let toastTimeout = 4000
+const hideToastLater = (): void => {
   clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => (ui.toast.hidden = true), 4000)
+  toastTimer = window.setTimeout(() => (ui.toast.hidden = true), toastTimeout)
+}
+// Keep the toast up while the pointer is on it (e.g. on its way to a button).
+ui.toast.addEventListener('mouseenter', () => clearTimeout(toastTimer))
+ui.toast.addEventListener('mouseleave', hideToastLater)
+
+function toast(message: string | (string | Node)[], action?: ToastAction): void {
+  const text = document.createElement('span')
+  text.className = 'toast-text'
+  text.append(...(typeof message === 'string' ? [message] : message))
+  ui.toast.replaceChildren(text)
+  if (action) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'toast-action'
+    button.textContent = action.label
+    button.addEventListener('click', () => action.run(button))
+    ui.toast.append(button)
+  }
+  ui.toast.hidden = false
+  toastTimeout = action ? 8000 : 4000
+  hideToastLater()
+}
+
+/** "Evaluate" from the context menu: shows the selected LaTeX's value with a copy button. */
+function evaluateMath(): void {
+  const view = ws.focusedView()
+  const result = view && evaluateSelection(view.state)
+  if (!result) return
+  const expr = result.tex.replace(/\s+/g, ' ')
+  const shown = expr.length > 40 ? `${expr.slice(0, 39)}…` : expr
+  if (!result.ok) {
+    toast(`Can't evaluate ${shown}: ${result.error}`)
+    return
+  }
+  const code = document.createElement('code')
+  code.textContent = shown
+  const value = document.createElement('strong')
+  value.textContent = result.value
+  toast([code, result.exact ? ' = ' : ' ≈ ', value], {
+    label: 'Copy',
+    run: (button) => {
+      void navigator.clipboard.writeText(result.value).then(
+        () => (button.textContent = 'Copied'),
+        () => (button.textContent = 'Copy failed')
+      )
+    }
+  })
 }
 
 /** IPC errors arrive as "Error invoking remote method 'x': Error: message". */
@@ -580,6 +635,8 @@ function handleMenuCommand(cmd: MenuCommand): void {
       return openTablePicker()
     case 'paste-markdown':
       return void pasteAsMarkdown()
+    case 'evaluate':
+      return evaluateMath()
     default:
       if (cmd.startsWith('heading-')) runEditorCommand(setHeading(Number(cmd.slice(8))))
       else if (cmd.startsWith('table:')) runTableAction(cmd.slice(6) as TableAction)
